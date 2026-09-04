@@ -3,9 +3,11 @@ from torch.utils.data import Dataset
 
 
 class ArchComplexityDataset(Dataset):
-    """Loads a cache produced by build_dataset.py: one entry per dental arch, holding a
-    variable-length (<=12) sequence of per-tooth geometry tokens ([x1,y1,x2,y2,theta]) and
-    a single arch-level complexity label."""
+    """Loads a cache produced by build_dataset.py (no theta, [x1,y1,x2,y2]) or
+    build_dataset_theta.py (with theta, [x1,y1,x2,y2,theta]): one entry per dental arch,
+    holding a variable-length (<=12) sequence of per-tooth geometry tokens and a single
+    arch-level complexity label. Token width is read from the data itself (see pad_collate
+    below), so this class works unmodified for either cache."""
 
     def __init__(self, cache_path):
         self.sequences = torch.load(cache_path)

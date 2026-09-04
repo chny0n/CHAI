@@ -4,11 +4,13 @@ import torch.nn as nn
 
 class ArchComplexityTransformer(nn.Module):
     """Predicts one arch-level complexity class (1/2/3) from a per-tooth geometry token
-    sequence - each token is just [x1,y1,x2,y2,theta], so the arch's tooth layout
-    (position, spacing, angle) alone drives the prediction. No ResNet features (image
-    embedding or per-tooth FDI confidence) are used - complexity is a property of the
-    arch's geometric layout, not of what any individual tooth looks like or is classified
-    as.
+    sequence, so the arch's tooth layout (position, spacing, and - if geom_dim=5 - angle)
+    alone drives the prediction. No ResNet features (image embedding or per-tooth FDI
+    confidence) are used - complexity is a property of the arch's geometric layout, not of
+    what any individual tooth looks like or is classified as.
+    geom_dim defaults to 5 ([x1,y1,x2,y2,theta]) but the main pipeline (train.py) uses
+    geom_dim=4 ([x1,y1,x2,y2], no theta) as of 2026-08-31 - see train_theta.py for the
+    theta-included ablation comparison.
     A learned CLS token pools the variable-length arch into a single prediction.
     """
 
