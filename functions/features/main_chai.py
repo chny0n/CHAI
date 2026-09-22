@@ -1,27 +1,20 @@
 """
-CSV builder for Comp3 (paper label; ablation of Baseline = functions/features/main_baseline.py /
-coords_baseline.py, "CHAI (Ours)"): up-to-tens-digit (12-way: this jaw's 2 quadrants x 6 digits,
-same class12 scheme as the old E/Comp2 ablation - see main_e12way.py), evaluated with NO Hungarian
-post-process (raw per-tooth argmax stands as the final answer) - isolates "how much does skipping
-the separate geometric-tens-assignment + Hungarian pipeline cost."
+CSV builder for CHAI (the official model, formerly internally called "Comp3"): up-to-tens-digit
+(12-way: this jaw's 2 quadrants x 6 digits), classified jointly and resolved arch-wide via a
+standard (capacity-1) Hungarian assignment downstream (see ResNet/tooth/train_chai.py and
+functions/graph/tooth.py). The `fdi_last_digit` column below is vestigial (CHAI only reads
+class12) - kept rather than removed, harmless either way.
 
-RENAMED 2026-08-31 from main_comp2.py: this used to also build Comp2's CSV (last-digit-only,
-6-way, sharing Comp3's exact coordinates - Baseline's Y-flip kept, X-mirror dropped). Comp2 was
-then redefined to fully-raw coordinates (no transform at all, incl. no Y-flip) with separate
-per-jaw models instead of pooling - see functions/features/main_comp2.py (the NEW file at that
-name, writing ResNet/tooth/csv_comp2/) - so this file (and csv_comp3/) is now Comp3-only. The
-`fdi_last_digit` column below is vestigial (Comp3 only reads class12) - kept rather than removed,
-harmless either way.
+Uses coords_chai.py (Y-flip kept, no X-mirror - see that module's docstring for why CHAI needs
+un-mirrored coordinates), combined-jaws pooling, and the same PCA-for-arch-ordering-only setup as
+the retired Mirrored Variant (main_mirrored.py) - note ordering itself is no longer used
+downstream by CHAI's own pipeline, only jaw classification is.
 
-Uses coords_comp3.py (Baseline's Y-flip kept, X-mirror dropped - see that module's docstring for
-why Comp3 needs un-mirrored coordinates), combined-jaws pooling, and the same
-PCA-for-arch-ordering-only setup as Baseline.
-
-main_baseline.py and its outputs (ResNet/tooth/csv_baseline/) are left completely alone - this
-writes to ResNet/tooth/csv_comp3/ instead.
+main_mirrored.py and its outputs (ResNet/tooth/csv_mirrored/) are left completely alone - this
+writes to ResNet/tooth/csv_chai/ instead.
 
 Usage:
-    .venv/Scripts/python.exe functions/features/main_comp3.py [--force]
+    .venv/Scripts/python.exe functions/features/main_chai.py [--force]
 """
 import sys
 import os
@@ -36,12 +29,13 @@ features_dir = Path(__file__).resolve().parent
 if str(features_dir) not in sys.path:
     sys.path.append(str(features_dir))
 
-from coords_comp3 import get_normalized_coords_comp3
+from coords_chai import get_normalized_coords_chai
 from fdi_last import get_centroid
 from theta import calculate_pca_rotation, compute_arch_order
 
-# This jaw's two tens values, in local-index order (0, 1) - same convention as main_e12way.py's
-# class12, so Comp3's predictions carry over that scheme unchanged, just now from a pooled model.
+# This jaw's two tens values, in local-index order (0, 1) - defines the class12 scheme
+# (class12 = local_quadrant * 6 + (fdi_digit - 1)) that CHAI's classifier and Hungarian
+# assignment operate on.
 JAW_TENS = {"upper": (1, 2), "lower": (3, 4)}
 
 
@@ -53,7 +47,7 @@ def process_jaw(jaw, split, dataset_dir, results_data):
         print(f"Error: JSON labels directory {json_dir} does not exist.")
         return
 
-    print(f"\n--- Starting GT feature extraction (no-mirror, pooled, Comp3) for {jaw.upper()} jaw ({split}) ---")
+    print(f"\n--- Starting GT feature extraction (no-mirror, pooled, CHAI) for {jaw.upper()} jaw ({split}) ---")
     print(f"JSON label directory: {json_dir}")
 
     json_files = sorted(glob.glob(os.path.join(json_dir, "*.json")))
@@ -113,8 +107,9 @@ def process_jaw(jaw, split, dataset_dir, results_data):
             if not segments_data:
                 continue
 
-            # PCA here is only for compute_arch_order's row ordering - not used for coordinates,
-            # same as main_baseline.py (verified robust to a missing tooth, see project notes).
+            # PCA here is only for compute_arch_order's row ordering - not used for coordinates.
+            # Note: this ordering is retained only for CSV row consistency with the Mirrored
+            # Variant; CHAI's own inference pipeline no longer depends on tooth order at all.
             centroids = [item["centroid"] for item in segments_data]
             mean_pt, angle = calculate_pca_rotation(centroids)
             order = compute_arch_order(centroids, mean_pt, angle, jaw == "upper")
@@ -125,7 +120,7 @@ def process_jaw(jaw, split, dataset_dir, results_data):
                 fdi_tens = fdi_number // 10
                 fdi_digit = fdi_number % 10
 
-                x1, y1, x2, y2 = get_normalized_coords_comp3(
+                x1, y1, x2, y2 = get_normalized_coords_chai(
                     seg_data["poly"], img_size, jaw
                 )
                 class12 = tens_local_index[fdi_tens] * 6 + (fdi_digit - 1)
@@ -153,11 +148,11 @@ def process_jaw(jaw, split, dataset_dir, results_data):
 def main():
     project_root = Path(__file__).resolve().parent.parent.parent
     dataset_dir = project_root.parent / "dataset"
-    output_dir = project_root / "ResNet" / "tooth" / "csv_comp3"
+    output_dir = project_root / "ResNet" / "tooth" / "csv_chai"
 
     parser = argparse.ArgumentParser(
         description="Extract coordinates with no PCA rotation and no X-mirror (Y-flip kept), "
-                     "combined-jaws CSV for Comp3 (class12 label; fdi_last_digit column is "
+                     "combined-jaws CSV for CHAI (class12 label; fdi_last_digit column is "
                      "vestigial, kept for convenience)."
     )
     parser.add_argument("--dataset_dir", type=str, default=str(dataset_dir))
@@ -194,7 +189,7 @@ def main():
         except Exception as e:
             print(f"Error writing CSV file {csv_path}: {e}")
 
-    print("\nNo-mirror pooled (Comp3) feature extraction completed successfully.")
+    print("\nNo-mirror pooled (CHAI) feature extraction completed successfully.")
 
 
 if __name__ == "__main__":

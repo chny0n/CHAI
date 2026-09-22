@@ -1,33 +1,34 @@
 """
-This is Baseline - the main CHAI model ("CHAI (Ours)" in the paper tables) - combining two
-changes at once vs. the old production/variant-A scheme (main.py, superseded and moved to
-backups/superseded_20260831/ along with its outputs - see project notes for the full reasoning,
-which starts from tight-crop normalization and per-feature fixes being found to still depend on
-the same fragile PCA axis):
+CSV builder for the Mirrored Variant (paper ablation label; formerly the main "Baseline"/"CHAI
+(Ours)" model before CHAI was redefined to the unified 12-way, unmirrored architecture - see
+main_chai.py, now the official model). Retained as a trained ablation checkpoint (Table
+"Architecture-Component Ablation" in the paper) - do not delete or retrain over this without
+updating that table.
+
+Two defining properties vs. the retired production/variant-A scheme (main.py, moved to
+backups/superseded_20260831/):
 
   1. No PCA coordinate rotation - x1/y1/x2/y2 come straight from the polygon's raw image-space
-     bbox (coords_baseline.get_normalized_coords_baseline), mirrored/flipped by image geometry alone
-     (image width/2 for the X mirror, image height for the Y flip - see that module's docstring).
-     PCA (calculate_pca_rotation) is still computed here, but ONLY to feed compute_arch_order
-     (Held-Karp row ordering) - that step was verified robust to a missing tooth (leave-one-out
-     test: 0/3000 arches saw their relative order among the remaining teeth change), unlike the
-     coordinate rotation and theta, both of which were shown to swing by ~13deg on average when a
-     single posterior molar is missing.
+     bbox (coords_mirrored.get_normalized_coords_mirrored), mirrored/flipped by image geometry
+     alone (image width/2 for the X mirror, image height for the Y flip - see that module's
+     docstring). PCA (calculate_pca_rotation) is still computed here, but ONLY to feed
+     compute_arch_order (X-sort row ordering by rotated-x) - a plain sort is robust to a missing
+     tooth by construction, unlike the coordinate rotation and theta, both of which were shown to
+     swing by ~13deg on average when a single posterior molar is missing. Note: CHAI's own
+     pipeline (main_chai.py) no longer depends on this ordering at inference time at all.
   2. No theta feature - it's `arctan2(rotated_y, rotated_x)` against the same PCA axis, so it
      inherited the coordinate rotation's fragility almost exactly (leave-one-out test: ~14.5deg
      average shift on a neighboring tooth when a posterior molar is missing, comparable to the
      axis's own ~13deg swing). Not worth keeping once the mechanism producing it is this fragile.
 
-Also combines both jaws into ONE CSV per split (the old B/C attempts at this, main_nomirror.py /
-main_unified_mirror.py, are superseded - see coords_baseline.py's docstring for why). The X mirror
-rule itself is unchanged from production (tens in (2, 3)) - what's new is the Y flip for the
-whole lower jaw (see coords_baseline.py's docstring for why both are needed to make all 4 quadrants
-land in one consistent coordinate convention for a single pooled model).
+Also combines both jaws into ONE CSV per split. The X mirror rule (tens in (2, 3)) plus a Y flip
+for the whole lower jaw make all 4 quadrants land in one consistent coordinate convention for a
+single pooled model (see coords_mirrored.py's docstring for the empirical derivation of both).
 
-Writes to ResNet/tooth/csv_baseline/.
+Writes to ResNet/tooth/csv_mirrored/.
 
 Usage:
-    .venv/Scripts/python.exe functions/features/main_baseline.py [--force]
+    .venv/Scripts/python.exe functions/features/main_mirrored.py [--force]
 """
 import sys
 import os
@@ -42,7 +43,7 @@ features_dir = Path(__file__).resolve().parent
 if str(features_dir) not in sys.path:
     sys.path.append(str(features_dir))
 
-from coords_baseline import get_normalized_coords_baseline
+from coords_mirrored import get_normalized_coords_mirrored
 from fdi_last import get_centroid
 from theta import calculate_pca_rotation, compute_arch_order
 
@@ -130,7 +131,7 @@ def process_jaw(jaw, split, dataset_dir, results_data):
                 if fdi_tens not in (1, 2, 3, 4) or not (1 <= fdi_digit <= 6):
                     continue
 
-                x1, y1, x2, y2 = get_normalized_coords_baseline(
+                x1, y1, x2, y2 = get_normalized_coords_mirrored(
                     seg_data["poly"], img_size, fdi_number, jaw
                 )
 
@@ -156,12 +157,13 @@ def process_jaw(jaw, split, dataset_dir, results_data):
 def main():
     project_root = Path(__file__).resolve().parent.parent.parent
     dataset_dir = project_root.parent / "dataset"
-    output_dir = project_root / "ResNet" / "tooth" / "csv_baseline"
+    output_dir = project_root / "ResNet" / "tooth" / "csv_mirrored"
 
     parser = argparse.ArgumentParser(
         description="Extract coordinates/FDI features with no PCA rotation, a unified (10s-"
                      "referenced) X mirror + jaw Y-flip, and a combined (both jaws) CSV per "
-                     "split, 6-way digit label, no theta column - this is Baseline, CHAI (Ours)."
+                     "split, 6-way digit label, no theta column - this is the Mirrored Variant "
+                     "ablation."
     )
     parser.add_argument("--dataset_dir", type=str, default=str(dataset_dir),
                          help="Path to the dataset directory")
