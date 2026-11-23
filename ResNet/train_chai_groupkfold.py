@@ -25,7 +25,6 @@ Usage:
 import sys
 import argparse
 import csv
-import io
 import time
 from pathlib import Path
 from PIL import Image
@@ -70,14 +69,19 @@ class ToothDatasetChaiCV(Dataset):
     Multi-worker DataLoader (num_workers>0) was tried as the fix first but hit a Windows-specific
     paging-file error when several worker processes each load the CUDA DLL stack at once - the
     precrop cache sidesteps that entirely by making each __getitem__ cheap enough that num_workers=0
-    is fast on its own. (c) Caches each crop's raw JPEG BYTES (not decoded pixels) in a dict keyed
-    by path, populated lazily on first access and reused for the rest of this fold's ~45-epoch run:
-    a fold's full train+val crop set is ~755k files averaging ~10KB each (~7GB total) - fits RAM
-    easily as compressed bytes, but decoded-pixel caching (~200KB/image) would need 100GB+. This
-    was added after fold 0's real run still took ~50 wall-clock hours for 45 epochs despite the
-    precrop cache (confirmed CPU-bound on cold per-epoch disk reads of ~75k distinct files, not
-    GPU-bound) - caching bytes removes the repeat disk I/O from epoch 2 onward; decode-from-bytes
-    still happens every call, but that alone was never the bottleneck."""
+    is fast on its own.
+
+    NOTE (2026-11-02): an earlier version of this class also kept an explicit in-process
+    self.byte_cache dict (raw JPEG bytes keyed by path) to avoid re-reading files every epoch.
+    That was REMOVED - with num_workers>0 on Windows (spawn, not fork), each worker process gets
+    its OWN COPY of this Dataset object, so the cache was being duplicated once per worker (4-6x)
+    instead of shared once, and grew without bound across both the train AND val DataLoaders'
+    worker pools simultaneously; this exhausted all 16GB of system RAM (confirmed via
+    Get-CimInstance Win32_Process - 6+ worker processes each holding 600-900MB) and crashed a
+    later unrelated python invocation with a Windows "insufficient system resources" error before
+    the OOM ever surfaced in this script's own output. Reading straight from CROP_CACHE_DIR every
+    call instead relies on Windows' own OS-level page cache, which IS shared across all worker
+    processes (no duplication) and still gives most of the same repeat-read speedup."""
 
     def __init__(self, csv_path, dataset_dir, role_filter, transform=None, max_rows=None):
         self.rows = []
@@ -95,7 +99,6 @@ class ToothDatasetChaiCV(Dataset):
 
         self.dataset_dir = Path(dataset_dir)
         self.transform = transform
-        self.byte_cache = {}
 
     def __len__(self):
         return len(self.rows)
@@ -110,13 +113,7 @@ class ToothDatasetChaiCV(Dataset):
 
         stem = Path(image_name).stem
         crop_path = CROP_CACHE_DIR / orig_split / jaw / f"{stem}_{fdi_number}.jpg"
-
-        cached = self.byte_cache.get(crop_path)
-        if cached is None:
-            with open(crop_path, 'rb') as f:
-                cached = f.read()
-            self.byte_cache[crop_path] = cached
-        image = Image.open(io.BytesIO(cached)).convert("RGB")
+        image = Image.open(crop_path).convert("RGB")
 
         if self.transform:
             img_tensor = self.transform(image)

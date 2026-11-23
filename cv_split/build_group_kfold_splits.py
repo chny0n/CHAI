@@ -80,7 +80,7 @@ def main():
     # at least reported) per jaw - upper/lower are different model inputs downstream.
     for jaw in JAWS:
         jaw_sizes = sorted((len({m for m in v if m[1] == jaw})
-                             for v in clusters.values() if any(m[1] == jaw for m in v)), reverse=True)
+                            for v in clusters.values() if any(m[1] == jaw for m in v)), reverse=True)
         jaw_sizes = [s for s in jaw_sizes if s > 0]
         n_jaw_images = sum(1 for e in entries if e[1] == jaw)
         print(f"\n--- {jaw} ---")

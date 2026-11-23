@@ -3,23 +3,18 @@ __pycache__/
 *.pyc
 *.pt
 *.pth
-
-# Regenerable derived data for the paper-reproduction comparisons (comparison/ghorbani,
-# comparison/yoon) - re-run prepare_detect_labels.py / prepare_coco_labels.py to rebuild. Each
-# holds either an NTFS junction into the real ~60GB+ dataset/images tree (not a copy, but git
-# would still try to traverse it) or tens of thousands of small label files / a large generated
-# JSON (comparison/yoon/coco_dataset/train/annotations.json alone is ~84MB) - none of it belongs
-# in git, same as dataset/ itself never has.
 comparison/ghorbani/detect_dataset/
 comparison/yoon/coco_dataset/
 comparison/*/runs/
 backups/
-
-# Same reasoning for CHAI's own regenerable derived data: the precrop JPEG cache
-# (ResNet/cropped_tooth/) alone is ~840,000 files, rebuilt on demand by
-# fast_dataset.py's callers; training-run logs/plots under runs_<variant>/ and the YOLO
-# validation-run output at the repo root (runs/) are also pure regenerable artifacts.
-# (ResNet/runs/ itself is NOT ignored - metrics_history.png there is tracked.)
 ResNet/cropped_tooth/
 ResNet/runs_*/
 /runs/
+# Added 2026-11-23: large/derived outputs (an accidental `git add` of the junction-linked
+# coco_dataset_cv/images pulled ~14 GB of dataset images into .git)
+comparison/yoon/coco_dataset_cv/
+comparison/*/runs_cv/
+comparison/yoon/runs_bench*/
+ResNet/results_cv/*.npy
+ResNet/results_cv/*.pkl
+comparison/*/results_cv/*.pkl
