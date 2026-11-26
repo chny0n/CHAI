@@ -68,6 +68,15 @@ val_transform = transforms.Compose([
 ])
 
 
+def safe_save(obj, path):
+    """Write to a temp file, then atomically replace: a full disk can no longer leave a truncated,
+    unloadable checkpoint behind (happened 2026-11-26)."""
+    import os
+    tmp = str(path) + ".tmp"
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
+
+
 def build(variant):
     if variant == "proposed":
         return ToothPositionClassifierNoTheta(num_classes=12)
@@ -95,24 +104,43 @@ def sample_groups(fold, fraction):
     return set(chosen)
 
 
-def train_run(variant, fraction, fold, args, device):
+def complete_arch_keys():
+    """(orig_split, jaw, image_name) of training-pool arches with all 12 teeth (B2: complete-only training)."""
+    import csv
+    from collections import Counter
+    counts = Counter()
+    with open(CSV_PATH, "r", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["cv_role"] == "pool":
+                counts[(r["orig_split"], r["jaw"], r["image_name"])] += 1
+    return {k for k, c in counts.items() if c == 12}
+
+
+def train_run(variant, fraction, fold, args, device, complete_keys=None):
+    """fraction: group-subsampled low-data run; or, if complete_keys is given, a complete-arch-only
+    run on the full training fold (tag 'complete', fraction ignored)."""
     pct = round(fraction * 100)
-    run_dir = MODEL_ROOT / f"{variant}_p{pct:02d}" / f"fold{fold}"
-    probs_path = OUT_DIR / f"probs_{variant}_p{pct:02d}_fold{fold}.npy"
+    tag = "complete" if complete_keys is not None else f"p{pct:02d}"
+    run_dir = MODEL_ROOT / f"{variant}_{tag}" / f"fold{fold}"
+    probs_path = OUT_DIR / f"probs_{variant}_{tag}_fold{fold}.npy"
     if (run_dir / "done.txt").exists() and probs_path.exists():
-        print(f"[skip] {variant} p{pct} fold{fold} already done")
+        print(f"[skip] {variant} {tag} fold{fold} already done")
         return
     run_dir.mkdir(parents=True, exist_ok=True)
     ckpt_path, best_path = run_dir / "checkpoint.pth", run_dir / "best.pth"
-    chosen = sample_groups(fold, fraction)
+    if complete_keys is not None:
+        keep = lambda r: (r["orig_split"], r["jaw"], r["image_name"]) in complete_keys  # noqa: E731
+    else:
+        chosen = sample_groups(fold, fraction)
+        keep = lambda r: r["group_id"] in chosen  # noqa: E731
 
     train_ds = ToothDatasetChaiCV(CSV_PATH, DATASET_DIR,
-                                  lambda r: r["cv_role"] == "pool" and int(r["cv_fold"]) != fold and r["group_id"] in chosen,
+                                  lambda r: r["cv_role"] == "pool" and int(r["cv_fold"]) != fold and keep(r),
                                   transform=train_transform)
     val_ds = ToothDatasetChaiCV(CSV_PATH, DATASET_DIR,
                                 lambda r: r["cv_role"] == "pool" and int(r["cv_fold"]) == fold,
                                 transform=val_transform)
-    print(f"\n=== {variant} | p{pct} | fold {fold} | train teeth {len(train_ds)} | val teeth {len(val_ds)} ===", flush=True)
+    print(f"\n=== {variant} | {tag} | fold {fold} | train teeth {len(train_ds)} | val teeth {len(val_ds)} ===", flush=True)
     kw = dict(num_workers=args.num_workers, pin_memory=True, persistent_workers=args.num_workers > 0)
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, **kw)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, **kw)
@@ -154,12 +182,12 @@ def train_run(variant, fraction, fold, args, device):
         hist["train_acc"].append(correct / total); hist["val_acc"].append(va); hist["val_loss"].append(vl / vt)
         if va > best_acc:
             best_acc, no_improve = va, 0
-            torch.save(model.state_dict(), best_path)
+            safe_save(model.state_dict(), best_path)
         else:
             no_improve += 1
-        torch.save({"epoch": epoch, "model_state": model.state_dict(), "optimizer_state": optimizer.state_dict(),
+        safe_save({"epoch": epoch, "model_state": model.state_dict(), "optimizer_state": optimizer.state_dict(),
                     "best_acc": best_acc, "epochs_no_improve": no_improve, "hist": hist}, ckpt_path)
-        print(f"[{variant} p{pct} fold{fold}] ep {epoch + 1} train {correct / total:.4f} val {va:.4f} "
+        print(f"[{variant} {tag} fold{fold}] ep {epoch + 1} train {correct / total:.4f} val {va:.4f} "
               f"(best {best_acc:.4f}, {no_improve}/{args.patience}) {time.time() - t0:.0f}s", flush=True)
 
     # test-set probabilities from the best checkpoint
@@ -174,7 +202,7 @@ def train_run(variant, fraction, fold, args, device):
     np.save(probs_path, np.concatenate(probs, 0))
     (run_dir / "done.txt").write_text(json.dumps({"best_val_acc": best_acc, "epochs_run": len(hist["val_acc"]),
                                                   "best_epoch": int(np.argmax(hist["val_acc"])) + 1}), encoding="utf-8")
-    print(f"[{variant} p{pct} fold{fold}] done: best val {best_acc:.4f}, saved {probs_path.name}", flush=True)
+    print(f"[{variant} {tag} fold{fold}] done: best val {best_acc:.4f}, saved {probs_path.name}", flush=True)
 
 
 def main():
@@ -187,9 +215,17 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--patience", type=int, default=10)
     ap.add_argument("--num_workers", type=int, default=2)
+    ap.add_argument("--complete_only", action="store_true",
+                    help="B2: train on complete (12-tooth) training-pool arches only, full fold (ignores --fractions).")
     args = ap.parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    if args.complete_only:
+        keys = complete_arch_keys()
+        for fold in args.folds:
+            for variant in args.variants:
+                train_run(variant, 1.0, fold, args, device, complete_keys=keys)
+        return
     for fraction in args.fractions:
         for fold in args.folds:
             for variant in args.variants:
