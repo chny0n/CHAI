@@ -60,3 +60,4 @@ YOLO/runs/
 YOLO/*.pt
 cv_split/*.pkl
 ResNet/results_cv/hungarian_fix_candidates*.json
+ResNet/results_cv/lowdata/subset_*.json
