@@ -29,12 +29,13 @@ WARMUP = 10
 
 def modules(name, pipe):
     return {"proposed": lambda: [pipe.seg.model, pipe.model], "ghorbani": lambda: [pipe.det.model, pipe.cls],
-            "yoon": lambda: [pipe.model]}[name]()
+            "yoon": lambda: [pipe.model], "sat": lambda: [pipe.yolo["upper"].model], "sat_iop": lambda: [pipe.yolo["upper"].model],
+            "archctx": lambda: [pipe.seg.model, pipe.model]}[name]()
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pipelines", nargs="+", default=list(A.PIPES), choices=list(A.PIPES))
+    ap.add_argument("--pipelines", nargs="+", default=["proposed", "ghorbani", "yoon"], choices=list(A.PIPES))
     ap.add_argument("--n", type=int, default=200)
     args = ap.parse_args()
     device = torch.device("cuda")
@@ -46,16 +47,16 @@ def main():
     data = []
     for key in keys:
         v = gt[key]; fdis = [int(x) for x in v["boxes"]]
-        data.append((cv2.imread(str(DET / v["file"])), fdis, [v["boxes"][str(x)] for x in fdis]))
+        data.append((cv2.imread(str(DET / v["file"])), fdis, [v["boxes"][str(x)] for x in fdis], key.split("|")[1]))
     out = json.loads((RES / "timing.json").read_text()) if (RES / "timing.json").exists() else {}
     for name in args.pipelines:
         pipe = A.PIPES[name](0, device)
         params = int(sum(q.numel() for m in modules(name, pipe) for q in m.parameters()))
         torch.cuda.reset_peak_memory_stats()
         times = []
-        for i, (img, fdis, boxes) in enumerate(data):
+        for i, (img, fdis, boxes, jaw) in enumerate(data):
             torch.cuda.synchronize(); t0 = time.perf_counter()
-            pipe(img, fdis, boxes)
+            pipe(img, fdis, boxes, view=jaw)
             torch.cuda.synchronize()
             if i >= WARMUP:
                 times.append(time.perf_counter() - t0)

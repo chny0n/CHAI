@@ -45,7 +45,7 @@ IOP_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(IOP_DIR))
 import train_iop_kfold as T  # noqa: E402
 from evaluate_iop_kfold import hungarian, decode  # noqa: E402
-from e2e_common import RES, DET, gt_index, record, save  # noqa: E402
+from e2e_common import RES, DET, cap_detections, gt_index, record, save  # noqa: E402
 
 N_CLASSES, N_REL = 16, 6
 
@@ -212,7 +212,9 @@ def e2e(variant, k, device):
         boxes, jaw = np.asarray(p["boxes"]), p["pred_jaw"]
         if len(boxes) == 0 or jaw is None:
             recs[key] = hung[key] = raw[key] = record(fdis, gb, [], [], [], None); continue
-        x, m = crops_and_meta(Image.open(DET / v["file"]).convert("RGB"), p["polys"], boxes, jaw)
+        keep = cap_detections(p["conf"])  # > 16 detections -> 16 most confident (2026-11-28, as proposed)
+        boxes, polys = boxes[keep], [p["polys"][i] for i in keep]
+        x, m = crops_and_meta(Image.open(DET / v["file"]).convert("RGB"), polys, boxes, jaw)
         coords = m.numpy()
         m = torch.cat([m, torch.from_numpy(rel_features(coords))], 1)
         P = F.softmax(model(x[None].to(device), m[None].to(device), torch.ones(1, len(x), dtype=torch.bool, device=device)), -1)[0].cpu().numpy()

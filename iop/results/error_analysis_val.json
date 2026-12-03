@@ -1,0 +1,34 @@
+{
+ "proposed/hung": {
+  "teeth": 10791,
+  "wrong": 428,
+  "arches": 794,
+  "em_fail": 213,
+  "share_same_side_off1": 0.794392523364486,
+  "share_into_missing": 0.5514018691588785
+ },
+ "proposed/ordered": {
+  "teeth": 10791,
+  "wrong": 354,
+  "arches": 794,
+  "em_fail": 176,
+  "share_same_side_off1": 0.807909604519774,
+  "share_into_missing": 0.6412429378531074
+ },
+ "archgap/ordered": {
+  "teeth": 10791,
+  "wrong": 327,
+  "arches": 794,
+  "em_fail": 147,
+  "share_same_side_off1": 0.7889908256880734,
+  "share_into_missing": 0.581039755351682
+ },
+ "archgap/gap": {
+  "teeth": 10791,
+  "wrong": 295,
+  "arches": 794,
+  "em_fail": 118,
+  "share_same_side_off1": 0.7728813559322034,
+  "share_into_missing": 0.5491525423728814
+ }
+}

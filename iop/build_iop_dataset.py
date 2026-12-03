@@ -37,7 +37,8 @@ ROOT = IOP_DIR.parent
 sys.path.append(str(ROOT / "functions" / "features"))
 from coords_chai import get_normalized_coords_chai  # noqa: E402
 
-DATA = ROOT.parent / "dataset" / "IOP_compass"
+sys.path.insert(0, str(IOP_DIR))
+from data_paths import IOP_COMPASS as DATA, IMAGE_BASE  # noqa: E402
 CSV_DIR = IOP_DIR / "csv"
 CROP_DIR = IOP_DIR / "cropped_tooth"
 VIEWS = {"Upper": "upper", "Down": "lower"}
@@ -83,7 +84,7 @@ def main():
                 crop_rel = f"{pid}/{jaw}_{fdi}.jpg"
                 if not args.skip_crops:
                     img.crop(box).save(CROP_DIR / crop_rel, quality=95)
-                rows.append({"patient_id": pid, "jaw": jaw, "image_path": os.path.relpath(img_path, ROOT.parent),
+                rows.append({"patient_id": pid, "jaw": jaw, "image_path": os.path.relpath(img_path, IMAGE_BASE),
                              "img_w": w, "img_h": h, "x1": x1, "y1": y1, "x2": x2, "y2": y2,
                              "fdi_number": fdi, "fdi_tens": tens, "fdi_digit": digit,
                              "class16": tens_local[tens] * 8 + digit - 1, "crop": crop_rel})

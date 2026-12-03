@@ -39,7 +39,7 @@ B, SEED = 2000, 0
 
 
 def pattern(key, gt):
-    ta, tb = QUADS[key.split("|")[1]]
+    ta, tb = QUADS[key.split("|")[-1]]  # IOP "Patient|jaw", AIHub "split|image|jaw"
     s = set(gt)
     return (frozenset(d for d in range(1, 7) if ta * 10 + d not in s), frozenset(d for d in range(1, 7) if tb * 10 + d not in s))
 
@@ -130,6 +130,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", default=["proposed", "proposed_hung", "proposed_raw", "ghorbani", "yoon"])
     ap.add_argument("--out", default="e2e_analysis.json", help="output file name in iop/results/")
+    ap.add_argument("--ref", default=None, help="reference model of the paired tests; default archctx if analysed "
+                                                "(main model since 2026-11-28), else proposed")
     args = ap.parse_args()
     data = {m: load(m) for m in args.models}
     data = {m: d for m, d in data.items() if d}
@@ -186,22 +188,23 @@ def main():
                 res[f"{s}_{kind}"]["ci"] = [float(np.nanpercentile(bs, 2.5)), float(np.nanpercentile(bs, 97.5))]
             res[f"{s}_n"] = int(sum(fm[k][f"{s}_n"] for k in folds))
         summary[m] = res
-    # (7) paired vs proposed
+    # (7) paired vs the reference model (keys "proposed_only_correct" = reference-only, kept for compatibility)
+    ref = args.ref or ("archctx" if "archctx" in data else "proposed")
     paired = {}
-    if "proposed" in data:
+    if ref in data:
         for m in data:
-            if m == "proposed":
+            if m == ref:
                 continue
-            a = [per_arch["proposed"][k][x]["em"] for k in folds for x in keys[k]]
+            a = [per_arch[ref][k][x]["em"] for k in folds for x in keys[k]]
             b = [per_arch[m][k][x]["em"] for k in folds for x in keys[k]]
             n10 = sum(x and not y for x, y in zip(a, b)); n01 = sum(y and not x for x, y in zip(a, b))
             p = binomtest(n10, n10 + n01, 0.5).pvalue if n10 + n01 else 1.0
-            dk = [(W[k] * np.array([per_arch["proposed"][k][x]["em"] - per_arch[m][k][x]["em"] for x in keys[k]], float)).sum(1)
+            dk = [(W[k] * np.array([per_arch[ref][k][x]["em"] - per_arch[m][k][x]["em"] for x in keys[k]], float)).sum(1)
                   / W[k].sum(1) for k in folds]
             diffs = np.vstack(dk).mean(0)
             paired[m] = {"proposed_only_correct": n10, "other_only_correct": n01, "mcnemar_p": float(p),
                          "em_diff_ci": [float(np.percentile(diffs, 2.5)), float(np.percentile(diffs, 97.5))]}
-    out = {"folds": folds, "summary": summary, "paired_vs_proposed": paired}
+    out = {"folds": folds, "summary": summary, "paired_ref": ref, "paired_vs_proposed": paired}
     (RES / args.out).write_text(json.dumps(out, indent=1), encoding="utf-8")
 
     f = lambda r: f"{r['mean'] * 100:6.2f}±{r['std'] * 100:4.2f}"  # noqa: E731
@@ -213,7 +216,7 @@ def main():
               "em_missing0", "em_missing1", "em_missing2", "em_missing3+"):
         print(f"{n:16s} " + " ".join(f"{summary[m][n]['mean'] * (1 if n == 'fp_per_image' else 100):10.2f}".rjust(27) for m in data))
     for m, v in paired.items():
-        print(f"proposed vs {m}: EM-only-correct {v['proposed_only_correct']} vs {v['other_only_correct']}, "
+        print(f"{ref} vs {m}: EM-only-correct {v['proposed_only_correct']} vs {v['other_only_correct']}, "
               f"McNemar p={v['mcnemar_p']:.2e}, EM diff 95% CI [{v['em_diff_ci'][0] * 100:.2f}, {v['em_diff_ci'][1] * 100:.2f}]")
 
 

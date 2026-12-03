@@ -1,0 +1,76 @@
+{
+ "aihub_ghorbani": [
+  {
+   "fold": 0,
+   "n": 71520,
+   "proposed_only_correct": 26797,
+   "other_only_correct": 2885,
+   "log10_p": -Infinity
+  },
+  {
+   "fold": 1,
+   "n": 71520,
+   "proposed_only_correct": 25998,
+   "other_only_correct": 2915,
+   "log10_p": -Infinity
+  },
+  {
+   "fold": 2,
+   "n": 71520,
+   "proposed_only_correct": 24393,
+   "other_only_correct": 3073,
+   "log10_p": -Infinity
+  },
+  {
+   "fold": 3,
+   "n": 71520,
+   "proposed_only_correct": 26658,
+   "other_only_correct": 3168,
+   "log10_p": -Infinity
+  },
+  {
+   "fold": 4,
+   "n": 71520,
+   "proposed_only_correct": 28311,
+   "other_only_correct": 1811,
+   "log10_p": -Infinity
+  }
+ ],
+ "aihub_yoon_nms": [
+  {
+   "fold": 0,
+   "n": 71520,
+   "proposed_only_correct": 24291,
+   "other_only_correct": 3090,
+   "log10_p": -Infinity
+  },
+  {
+   "fold": 1,
+   "n": 71520,
+   "proposed_only_correct": 24136,
+   "other_only_correct": 3126,
+   "log10_p": -Infinity
+  },
+  {
+   "fold": 2,
+   "n": 71520,
+   "proposed_only_correct": 25974,
+   "other_only_correct": 2602,
+   "log10_p": -Infinity
+  },
+  {
+   "fold": 3,
+   "n": 71520,
+   "proposed_only_correct": 27193,
+   "other_only_correct": 3135,
+   "log10_p": -Infinity
+  },
+  {
+   "fold": 4,
+   "n": 71520,
+   "proposed_only_correct": 24718,
+   "other_only_correct": 2123,
+   "log10_p": -Infinity
+  }
+ ]
+}

@@ -20,7 +20,8 @@ from pathlib import Path
 
 IOP_DIR = Path(__file__).resolve().parent
 ROOT = IOP_DIR.parent
-DATA_ROOT = ROOT.parent
+sys.path.insert(0, str(IOP_DIR))
+from data_paths import IMAGE_BASE as DATA_ROOT  # noqa: E402  (base of features_iop.csv image_path)
 OUT = IOP_DIR / "det_data"
 FDI32 = [q * 10 + d for q in (1, 2, 3, 4) for d in range(1, 9)]
 FDI_TO_IDX = {n: i for i, n in enumerate(FDI32)}

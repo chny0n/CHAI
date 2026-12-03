@@ -21,7 +21,7 @@ import random
 from pathlib import Path
 
 IOP_DIR = Path(__file__).resolve().parent
-LOCAL = IOP_DIR.parent.parent / "dataset" / "IOP_compass"
+from data_paths import IOP_COMPASS as LOCAL  # noqa: E402
 
 
 def main():

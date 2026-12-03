@@ -7,6 +7,8 @@ END-TO-END proposed pipeline on IOP-Compass (photo in -> FDI numbers out), per f
         (functions/features/coords_chai.py) -> fold-k numbering model (iop/model_kfold/proposed/fold{k})
   (iii) order-constrained assignment over the 16 classes (iop/decoder_variants_iop.ordered; adopted as
         the proposed decoder 2026-11-26, chosen on validation) -> FDI via the predicted jaw
+  Before (ii), an arch with more than 16 detections keeps only the 16 most confident ones
+  (e2e_common.cap_detections, 2026-11-28); otherwise the decoder had to fall back to argmax there.
 Scored with the shared end-to-end rule (iop/e2e_common.py). Also writes the capacity-1 Hungarian
 decoding as "{name}_hung" and raw argmax as "{name}_raw" (ablation).
 
@@ -27,7 +29,7 @@ ROOT = IOP_DIR.parent
 sys.path.insert(0, str(IOP_DIR))
 sys.path.append(str(ROOT / "functions" / "features"))
 from coords_chai import get_normalized_coords_chai  # noqa: E402
-from e2e_common import RES, DET, gt_index, record, save  # noqa: E402
+from e2e_common import RES, DET, cap_detections, gt_index, record, save  # noqa: E402
 from evaluate_iop_kfold import hungarian, decode  # noqa: E402
 from decoder_variants_iop import ordered  # noqa: E402
 from train_iop_kfold import build, eval_tf  # noqa: E402
@@ -54,8 +56,9 @@ def main():
     ap.add_argument("--model_root", default=str(IOP_DIR / "model_kfold" / "proposed"),
                     help="folder holding fold{k}/best.pth (low-data runs pass their own)")
     ap.add_argument("--name", default="proposed", help="output name: e2e_{name}_fold{k}.json (+ {name}_raw)")
+    ap.add_argument("--cpu", action="store_true", help="force CPU (e.g. while the GPU is busy training)")
     args = ap.parse_args()
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     gt = gt_index()
     for k in args.folds:
         pk = RES / f"yolo_seg_preds_fold{k}.pkl"
@@ -73,8 +76,10 @@ def main():
             boxes, jaw = np.asarray(p["boxes"]), p["pred_jaw"]
             if len(boxes) == 0 or jaw is None:
                 recs[key] = recs_hung[key] = recs_raw[key] = record(fdis, gt_boxes, [], [], [], None); continue
+            keep = cap_detections(p["conf"])  # > 16 detections -> 16 most confident (2026-11-28)
+            boxes, polys = boxes[keep], [p["polys"][i] for i in keep]
             img = Image.open(DET / v["file"]).convert("RGB")
-            x, m = crops_and_meta(img, p["polys"], boxes, jaw)
+            x, m = crops_and_meta(img, polys, boxes, jaw)
             with torch.no_grad():
                 P = np.concatenate([model(x[i:i + 64].to(device), m[i:i + 64].to(device)).cpu().numpy()
                                     for i in range(0, len(x), 64)])

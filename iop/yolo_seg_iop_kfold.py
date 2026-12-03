@@ -29,7 +29,8 @@ import numpy as np
 
 IOP_DIR = Path(__file__).resolve().parent
 ROOT = IOP_DIR.parent
-DATA_ROOT = ROOT.parent
+sys.path.insert(0, str(IOP_DIR))
+from data_paths import IMAGE_BASE as DATA_ROOT  # noqa: E402  (base of features_iop.csv image_path)
 DET = IOP_DIR / "det_data"
 SEG = IOP_DIR / "seg_data"
 RUNS = IOP_DIR / "runs_yolo_seg"

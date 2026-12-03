@@ -33,3 +33,17 @@ iop/runs_yolo_seg/
 iop/csv/
 iop/det_data/
 iop/results/aihub_complexity.json
+comparison/sat_repo/
+iop/sat_data/
+iop/runs_sat/
+YOLO/yolo11n.pt
+iop/backup_yoon_flipbug_*/
+iop/gap_crops/
+iop/model_gap_image/
+# Added 2026-12-03: per-arch / per-image results hold patient IDs and dataset labels (public repo).
+# Only aggregate *_analysis*.json and summary files are kept.
+iop/results/*_fold[0-9]*.json
+iop/results/jaw_parabola_gt.json
+iop/results/old_*/
+iop/model_lowdata/
+iop/runs_yolo_seg_aug/

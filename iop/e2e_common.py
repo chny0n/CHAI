@@ -46,6 +46,17 @@ def match(det_boxes, gt_boxes):
     return {int(g): int(d) for d, g in zip(r, c) if iou[d, g] >= IOU_MATCH}
 
 
+def cap_detections(conf, n=16):
+    """Proposed pipeline, added 2026-11-28 (user decision): an arch has at most 16 positions, so when the
+    detector returns more than 16 detections only the 16 with the highest detection confidence are kept
+    (original order preserved) before numbering; the rest are discarded from the output. Parameter-free
+    (16 = number of position classes), not tuned. Applied after the jaw classification."""
+    conf = np.asarray(conf, float)
+    if len(conf) <= n:
+        return np.arange(len(conf))
+    return np.sort(np.argsort(-conf, kind="stable")[:n])
+
+
 def gt_index():
     return json.loads((DET / "gt_index.json").read_text(encoding="utf-8"))
 

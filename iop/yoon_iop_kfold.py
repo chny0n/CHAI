@@ -85,8 +85,14 @@ def evaluate(k):
     from evaluate import match_detections_to_gt
     wd = RUNS / f"fold{k}"
     best = sorted(glob.glob(str(wd / "best_*.pth")))[-1]
-    model = init_detector(str(wd / "config.py") if (wd / "config.py").exists() else
-                          sorted(glob.glob(str(wd / "*" / "vis_data" / "config.py")))[-1], best, device="cuda:0")
+    from mmengine.config import Config
+    import copy
+    cfg = Config.fromfile(str(wd / "config.py") if (wd / "config.py").exists() else
+                          sorted(glob.glob(str(wd / "*" / "vis_data" / "config.py")))[-1])
+    if cfg.get("test_dataloader") is None:  # training set it to None (2026-11-29 fix): inference uses the val pipeline
+        cfg.test_dataloader = copy.deepcopy(cfg.val_dataloader)
+        cfg.test_dataloader.dataset.pipeline = [t for t in cfg.test_dataloader.dataset.pipeline if t["type"] != "LoadAnnotations"]
+    model = init_detector(cfg, best, device="cuda:0")
     test = json.loads((DET / "coco" / f"fold{k}_test.json").read_text(encoding="utf-8"))
     gt = json.loads((DET / "gt_index.json").read_text(encoding="utf-8"))
     by_file = {v["file"]: v for v in gt.values()}

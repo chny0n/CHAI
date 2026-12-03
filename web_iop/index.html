@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="./style.css" type="text/css" />
+    <link rel="stylesheet" href="./iop.css" type="text/css" />
+    <title>CHAI · IOP main model</title>
+</head>
+
+<body>
+    <div class="layout">
+        <div class="main-area">
+            <main>
+                <section class="info-section">
+                    <div class="info-display">
+                        <span id="current-slice">Image: 0/0</span>
+                        <span id="file-name">File: Not Opened</span>
+                        <span id="run-info"></span>
+                    </div>
+                </section>
+                <section class="visualization-section">
+                    <div class="canvas-container" id="canvas-container">
+                        <div class="roi-wrapper">
+                            <div class="roi-label" id="roi-label">Oral Image</div>
+                            <div class="image-wrapper"><canvas id="raw-canvas"></canvas></div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <nav class="sidebar">
+            <div class="sidebar-header">CHAI · IOP-Compass main model</div>
+            <div class="sidebar-section">
+                <label for="folder-input" class="sidebar-upload-btn">Open Oral Folder</label>
+                <input type="file" id="folder-input" webkitdirectory directory multiple accept="image/*" style="display:none;">
+                <label for="files-input" class="sidebar-upload-btn" style="margin-top: 10px;">Open Oral Images</label>
+                <input type="file" id="files-input" multiple accept="image/*" style="display:none;">
+                <div id="file-status" class="sidebar-status">iop/det_data/images (Patient_&lt;id&gt;_&lt;jaw&gt;.png)</div>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="sidebar-label">MODEL</div>
+                <div class="sidebar-item" data-group="model">
+                    <section><input type="radio" id="m-main" name="model" value="main" checked><label for="m-main">Proposed</label></section>
+                    <section><input type="radio" id="m-ghorbani" name="model" value="ghorbani"><label for="m-ghorbani">Ghorbani</label></section>
+                    <section><input type="radio" id="m-yoon" name="model" value="yoon"><label for="m-yoon">Yoon</label></section>
+                    <section><input type="radio" id="m-nguyen" name="model" value="nguyen"><label for="m-nguyen">Nguyen (SegmentAnyTooth)</label></section>
+                </div>
+            </div>
+
+            <div class="sidebar-section main-only">
+                <div class="sidebar-label">INPUT</div>
+                <div class="sidebar-item">
+                    <section><input type="radio" id="in-det" name="input" value="det" checked><label for="in-det">Detection (end to end)</label></section>
+                    <section><input type="radio" id="in-gt" name="input" value="gt"><label for="in-gt">GT crops + jaw</label></section>
+                </div>
+            </div>
+
+            <div class="sidebar-section main-only">
+                <div class="sidebar-label">DECODER</div>
+                <div class="sidebar-item">
+                    <section><input type="radio" id="d-raw" name="decoder" value="raw"><label for="d-raw">Argmax</label></section>
+                    <section><input type="radio" id="d-hung" name="decoder" value="hung"><label for="d-hung">Hungarian</label></section>
+                    <section><input type="radio" id="d-ordered" name="decoder" value="ordered"><label for="d-ordered">Ordered</label></section>
+                    <section><input type="radio" id="d-gap" name="decoder" value="gap" checked><label for="d-gap">Ordered + gap term</label></section>
+                </div>
+            </div>
+
+            <div class="sidebar-section main-only">
+                <div class="sidebar-label">VISUALIZATION</div>
+                <div class="sidebar-item">
+                    <section><input type="radio" id="v-num" name="viz" value="numbers" checked><label for="v-num">FDI numbers</label></section>
+                    <section><input type="radio" id="v-seg" name="viz" value="seg"><label for="v-seg">Segmentation</label></section>
+                    <section><input type="radio" id="v-jaw" name="viz" value="jaw"><label for="v-jaw">Jaw (parabola)</label></section>
+                    <section><input type="radio" id="v-order" name="viz" value="order"><label for="v-order">Arch order</label></section>
+                    <section><input type="radio" id="v-crop" name="viz" value="crop"><label for="v-crop">Crop boxes</label></section>
+                    <section><input type="radio" id="v-gap" name="viz" value="gap"><label for="v-gap">Pair model (gaps)</label></section>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="sidebar-label">OPTIONS</div>
+                <div class="sidebar-item iop-options">
+                    <label>Fold <select id="fold-select">
+                        <option value="auto" selected>auto (test fold)</option>
+                        <option value="0">0</option><option value="1">1</option><option value="2">2</option>
+                        <option value="3">3</option><option value="4">4</option>
+                    </select></label>
+                    <section><input type="checkbox" id="show-gt" checked><label for="show-gt">Color by ground truth</label></section>
+                    <section><input type="checkbox" id="show-dropped"><label for="show-dropped">Show detections beyond 16</label></section>
+                    <button id="export-btn" class="iop-btn">Save canvas as PNG</button>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="sidebar-label-row">
+                    <div class="sidebar-label">ANALYSIS RESULT</div>
+                    <span id="analysis-status" class="sidebar-status-inline"></span>
+                </div>
+                <div id="summary" class="analysis-complexity"></div>
+                <div id="missing" class="analysis-missing"></div>
+                <div id="result-list" class="analysis-result-list"></div>
+            </div>
+
+            <div class="sidebar-section sidebar-darkmode">
+                <div class="sidebar-item">
+                    <section><input type="checkbox" id="dark-mode" checked><label for="dark-mode">Dark Mode</label></section>
+                </div>
+            </div>
+        </nav>
+    </div>
+    <script src="./app.js"></script>
+</body>
+
+</html>

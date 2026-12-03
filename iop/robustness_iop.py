@@ -93,7 +93,7 @@ def main():
             fdis = [int(x) for x in v["boxes"]]; gt_boxes = [v["boxes"][str(x)] for x in fdis]
             img = cv2.imread(str(DET / v["file"]))
             for p in todo:
-                outs[p][key] = pipe(perturb(img, p, key), fdis, gt_boxes)[0]
+                outs[p][key] = pipe(perturb(img, p, key), fdis, gt_boxes, view=key.split("|")[1])[0]
         for p in todo:
             acc = np.mean([g == q for r in outs[p].values() for g, q in zip(r["gt"], r["pred"])]) * 100
             print(f"[robust {args.pipeline} {p} fold{k}] {len(outs[p])} arches, tooth acc {acc:.2f}", flush=True)
