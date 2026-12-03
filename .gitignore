@@ -47,3 +47,16 @@ iop/results/jaw_parabola_gt.json
 iop/results/old_*/
 iop/model_lowdata/
 iop/runs_yolo_seg_aug/
+# Added 2026-12-03 (history cleanup): dataset images, label-derived tables, per-image results, weights, logs
+*.jpg
+*.jpeg
+*.csv
+*.pkl
+*.npz
+*.log
+*.err
+/results_*_792_*.png
+YOLO/runs/
+YOLO/*.pt
+cv_split/*.pkl
+ResNet/results_cv/hungarian_fix_candidates*.json
